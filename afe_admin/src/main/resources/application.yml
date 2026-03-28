@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: approval_flow_engine_server
+  profiles:
+    active: dev
