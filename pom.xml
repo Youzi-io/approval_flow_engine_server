@@ -25,6 +25,10 @@
 		<module>afe_common</module>
 		<module>afe_mysql</module>
 		<module>afe_engine</module>
+		<module>afe_spring_boot_autoconfigure</module>
+		<module>afe_spring_boot_starter</module>
+		<module>afe_web</module>
+		<module>afe_spring_boot_starter_web</module>
 		<module>afe_admin</module>
 	</modules>
 	<scm>
@@ -43,18 +47,6 @@
 		<springdoc-openapi.version>3.0.3</springdoc-openapi.version>
 		<swagger-annotations.version>2.2.47</swagger-annotations.version>
 	</properties>
-	<dependencies>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter</artifactId>
-		</dependency>
-
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-	</dependencies>
 
 	<build>
 		<plugins>

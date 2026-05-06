@@ -9,9 +9,18 @@ import com.youzi.afe.admin.web.ResourceNotFoundException;
 import com.youzi.afe.engine.ProcessEngine;
 import com.youzi.afe.engine.enums.NodeType;
 import com.youzi.afe.engine.model.CompleteTaskRequest;
+import com.youzi.afe.engine.model.AddSignTaskRequest;
+import com.youzi.afe.engine.model.DelegateTaskRequest;
 import com.youzi.afe.engine.model.EngineResult;
+import com.youzi.afe.engine.model.MigrateProcessRequest;
+import com.youzi.afe.engine.model.ProcessControlRequest;
+import com.youzi.afe.engine.model.ProcessGraphResult;
 import com.youzi.afe.engine.model.RejectTaskRequest;
+import com.youzi.afe.engine.model.RemoveSignTaskRequest;
 import com.youzi.afe.engine.model.StartProcessRequest;
+import com.youzi.afe.engine.model.TimeoutHandleRequest;
+import com.youzi.afe.engine.model.TransferTaskRequest;
+import com.youzi.afe.engine.model.UrgeTaskRequest;
 import com.youzi.afe.engine.support.JsonSupport;
 import com.youzi.afe.mysql.domain.ProcessDefinition;
 import com.youzi.afe.mysql.domain.ProcessExecution;
@@ -221,6 +230,37 @@ public class ApprovalFlowAdminService {
                 .orderByAsc(ProcessExecution::getId));
     }
 
+    public ProcessGraphResult getProcessGraph(Long instanceId) {
+        getInstance(instanceId);
+        return processEngine.getProcessGraph(instanceId);
+    }
+
+    public ProcessInstance withdrawProcess(Long instanceId, ProcessControlRequest request) {
+        ProcessControlRequest controlRequest = controlRequest(instanceId, request);
+        return processEngine.withdrawProcess(controlRequest);
+    }
+
+    public ProcessInstance suspendProcess(Long instanceId, ProcessControlRequest request) {
+        ProcessControlRequest controlRequest = controlRequest(instanceId, request);
+        return processEngine.suspendProcess(controlRequest);
+    }
+
+    public ProcessInstance resumeProcess(Long instanceId, ProcessControlRequest request) {
+        ProcessControlRequest controlRequest = controlRequest(instanceId, request);
+        return processEngine.resumeProcess(controlRequest);
+    }
+
+    public ProcessInstance terminateProcess(Long instanceId, ProcessControlRequest request) {
+        ProcessControlRequest controlRequest = controlRequest(instanceId, request);
+        return processEngine.terminateProcess(controlRequest);
+    }
+
+    public ProcessInstance migrateProcessVersion(Long instanceId, MigrateProcessRequest request) {
+        MigrateProcessRequest migrateRequest = request == null ? new MigrateProcessRequest() : request;
+        migrateRequest.setInstanceId(instanceId);
+        return processEngine.migrateProcessVersion(migrateRequest);
+    }
+
     public List<ProcessTask> listTasks(Long instanceId, String assignee, String status) {
         return taskMapper.selectList(new LambdaQueryWrapper<ProcessTask>()
                 .eq(instanceId != null, ProcessTask::getInstanceId, instanceId)
@@ -256,6 +296,40 @@ public class ApprovalFlowAdminService {
         rejectRequest.setRejectToNodeId(actionRequest.getRejectToNodeId());
         rejectRequest.setVariables(actionRequest.getVariables());
         return processEngine.rejectTask(rejectRequest);
+    }
+
+    public ProcessTask transferTask(Long taskId, TransferTaskRequest request) {
+        TransferTaskRequest transferRequest = request == null ? new TransferTaskRequest() : request;
+        transferRequest.setTaskId(taskId);
+        return processEngine.transferTask(transferRequest);
+    }
+
+    public ProcessTask delegateTask(Long taskId, DelegateTaskRequest request) {
+        DelegateTaskRequest delegateRequest = request == null ? new DelegateTaskRequest() : request;
+        delegateRequest.setTaskId(taskId);
+        return processEngine.delegateTask(delegateRequest);
+    }
+
+    public List<ProcessTask> addSignTasks(Long taskId, AddSignTaskRequest request) {
+        AddSignTaskRequest addSignRequest = request == null ? new AddSignTaskRequest() : request;
+        addSignRequest.setTaskId(taskId);
+        return processEngine.addSignTasks(addSignRequest);
+    }
+
+    public ProcessTask removeSignTask(Long taskId, RemoveSignTaskRequest request) {
+        RemoveSignTaskRequest removeSignRequest = request == null ? new RemoveSignTaskRequest() : request;
+        removeSignRequest.setTaskId(taskId);
+        return processEngine.removeSignTask(removeSignRequest);
+    }
+
+    public ProcessTask urgeTask(Long taskId, UrgeTaskRequest request) {
+        UrgeTaskRequest urgeRequest = request == null ? new UrgeTaskRequest() : request;
+        urgeRequest.setTaskId(taskId);
+        return processEngine.urgeTask(urgeRequest);
+    }
+
+    public int handleTimeoutTasks(TimeoutHandleRequest request) {
+        return processEngine.handleTimeoutTasks(request);
     }
 
     private void fillNode(ProcessNode node, Long definitionId, ProcessNodeRequest request) {
@@ -339,5 +413,11 @@ public class ApprovalFlowAdminService {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private ProcessControlRequest controlRequest(Long instanceId, ProcessControlRequest request) {
+        ProcessControlRequest controlRequest = request == null ? new ProcessControlRequest() : request;
+        controlRequest.setInstanceId(instanceId);
+        return controlRequest;
     }
 }

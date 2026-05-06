@@ -5,7 +5,19 @@ public enum ExecutionAction {
     COMPLETE("complete"),
     REJECT("reject"),
     CANCEL("cancel"),
-    DELEGATE("delegate");
+    WITHDRAW("withdraw"),
+    TRANSFER("transfer"),
+    DELEGATE("delegate"),
+    ADD_SIGN("add_sign"),
+    REMOVE_SIGN("remove_sign"),
+    URGE("urge"),
+    TIMEOUT_COMPLETE("timeout_complete"),
+    TIMEOUT_REJECT("timeout_reject"),
+    SUSPEND("suspend"),
+    RESUME("resume"),
+    TERMINATE("terminate"),
+    MIGRATE("migrate"),
+    CC("cc");
 
     private final String value;
 

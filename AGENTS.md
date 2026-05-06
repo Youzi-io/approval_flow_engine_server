@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This repository is a Spring Boot based approval flow engine server. It uses a Maven multi-module layout.
+This repository is a Spring Boot based approval flow engine and starter. It supports both embedded Maven dependency usage and an optional standalone admin server.
 
 Modules:
 
@@ -10,10 +10,45 @@ Modules:
 - `afe_engine`: approval flow runtime module. Contains the process engine, node/task/history services, and approver resolvers.
 - `afe_mysql`: MySQL persistence module. Contains MyBatis-Plus configuration, mappers, schema SQL, and dev schema initialization.
 - `afe_common`: shared module. Contains domain entities, request/response models, enums, exceptions, and support utilities.
+- `afe-spring-boot-autoconfigure`: Spring Boot auto-configuration for the engine, mapper scan, and configuration properties.
+- `afe-spring-boot-starter`: embedded engine starter for other Spring Boot projects.
+- `afe_web`: optional REST API and Swagger/OpenAPI module.
+- `afe-spring-boot-starter-web`: web starter for projects that want to expose approval flow REST APIs.
 
 Application entry point:
 
 - `afe_admin/src/main/java/com/youzi/afe/ApprovalFlowApplication.java`
+
+Embedded starter dependency:
+
+```xml
+<dependency>
+    <groupId>com.youzi.afe</groupId>
+    <artifactId>afe-spring-boot-starter</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+</dependency>
+```
+
+Embedded starter with REST APIs and Swagger:
+
+```xml
+<dependency>
+    <groupId>com.youzi.afe</groupId>
+    <artifactId>afe-spring-boot-starter-web</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+</dependency>
+```
+
+Starter configuration:
+
+```yaml
+afe:
+  enabled: true
+  web:
+    enabled: true
+  schema:
+    auto-init: false
+```
 
 Default development settings:
 
@@ -92,10 +127,22 @@ REST API:
 - `GET /api/v1/process-instances/{id}`: get a process instance.
 - `GET /api/v1/process-instances/{id}/tasks`: list current pending tasks for an instance.
 - `GET /api/v1/process-instances/{id}/executions`: list execution history for an instance.
+- `GET /api/v1/process-instances/{id}/graph`: get process graph with current node highlights.
+- `POST /api/v1/process-instances/{id}/withdrawal`: withdraw a running process instance.
+- `POST /api/v1/process-instances/{id}/suspension`: suspend a running process instance.
+- `POST /api/v1/process-instances/{id}/resumption`: resume a suspended process instance.
+- `POST /api/v1/process-instances/{id}/termination`: terminate a process instance.
+- `POST /api/v1/process-instances/{id}/migration`: migrate an instance to another published process definition.
 - `GET /api/v1/process-tasks`: list tasks, filterable by `instanceId`, `assignee`, and `status`.
 - `GET /api/v1/process-tasks/{id}`: get a task.
 - `POST /api/v1/process-tasks/{id}/completion`: complete a task.
 - `POST /api/v1/process-tasks/{id}/rejection`: reject a task.
+- `POST /api/v1/process-tasks/{id}/transfer`: transfer a task to another assignee.
+- `POST /api/v1/process-tasks/{id}/delegation`: delegate a task to another assignee.
+- `POST /api/v1/process-tasks/{id}/add-sign`: add approval tasks.
+- `POST /api/v1/process-tasks/{id}/remove-sign`: cancel an add-sign task.
+- `POST /api/v1/process-tasks/{id}/urge`: urge an assignee to handle a task.
+- `POST /api/v1/process-tasks/timeout-handling`: auto-handle expired pending tasks.
 
 OpenAPI / Swagger:
 
@@ -109,6 +156,20 @@ Supported operations:
 - `completeTask`: approve and complete a task.
 - `rejectTask`: reject a task and move the process back.
 - `getCurrentTasks`: list pending tasks for a process instance.
+- `withdrawProcess`, `transferTask`, `delegateTask`, `addSignTasks`, `removeSignTask`, `urgeTask`.
+- `handleTimeoutTasks`, `suspendProcess`, `resumeProcess`, `terminateProcess`, `migrateProcessVersion`.
+- `getProcessGraph`: returns process definition, nodes, current node ids, and current tasks.
+
+Extension SPIs:
+
+- `ApprovalFlowNotificationSender`: integrate email, SMS, WeCom, DingTalk, Feishu, or in-app messages.
+- `ApprovalFlowWebhookPublisher`: publish business callbacks on process/task events.
+- `ApprovalFlowDataPermissionEvaluator`: plug in tenant, user, and data permission rules.
+
+Designer and form permission model:
+
+- `ProcessDesignerDefinition`: JSON contract for a process designer.
+- `FormPermission`: per-node visible/editable/required field configuration.
 
 Core services:
 
@@ -177,5 +238,5 @@ Before running the application against a production MySQL database, execute the 
 
 - `application-dev.yml` has garbled Chinese comments, but the config keys are still usable.
 - Root `pom.xml` has `java.version = 17`; Maven currently compiles with `release 17`.
-- There are no business REST controllers yet.
-- There are no unit or integration tests yet. `mvn test` mainly verifies compilation and dependency wiring.
+- Current tests cover JSON concurrent access, designer JSON model, and auto-configuration backoff.
+- Advanced notification, webhook, tenant, and data permission integrations are SPI-first; business systems provide concrete implementations.

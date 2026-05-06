@@ -2,6 +2,9 @@ package com.youzi.afe.admin.controller;
 
 import com.youzi.afe.admin.service.ApprovalFlowAdminService;
 import com.youzi.afe.engine.model.EngineResult;
+import com.youzi.afe.engine.model.MigrateProcessRequest;
+import com.youzi.afe.engine.model.ProcessControlRequest;
+import com.youzi.afe.engine.model.ProcessGraphResult;
 import com.youzi.afe.engine.model.StartProcessRequest;
 import com.youzi.afe.mysql.domain.ProcessExecution;
 import com.youzi.afe.mysql.domain.ProcessInstance;
@@ -81,5 +84,58 @@ public class ProcessInstanceController {
             @Parameter(description = "流程实例 ID", example = "1")
             @PathVariable Long id) {
         return adminService.listExecutions(id);
+    }
+
+    @GetMapping("/{id}/graph")
+    @Operation(summary = "查询流程图和当前节点高亮", description = "返回流程定义、节点列表、当前节点 ID 和当前待办任务。")
+    public ProcessGraphResult getProcessGraph(
+            @Parameter(description = "流程实例 ID", example = "1")
+            @PathVariable Long id) {
+        return adminService.getProcessGraph(id);
+    }
+
+    @PostMapping("/{id}/withdrawal")
+    @Operation(summary = "撤回流程实例", description = "发起人或业务系统撤回运行中的流程，并取消当前待办任务。")
+    public ProcessInstance withdrawProcess(
+            @Parameter(description = "流程实例 ID", example = "1")
+            @PathVariable Long id,
+            @RequestBody(required = false) ProcessControlRequest request) {
+        return adminService.withdrawProcess(id, request);
+    }
+
+    @PostMapping("/{id}/suspension")
+    @Operation(summary = "挂起流程实例", description = "将运行中的流程实例挂起，暂停继续审批。")
+    public ProcessInstance suspendProcess(
+            @Parameter(description = "流程实例 ID", example = "1")
+            @PathVariable Long id,
+            @RequestBody(required = false) ProcessControlRequest request) {
+        return adminService.suspendProcess(id, request);
+    }
+
+    @PostMapping("/{id}/resumption")
+    @Operation(summary = "恢复流程实例", description = "恢复已挂起的流程实例。")
+    public ProcessInstance resumeProcess(
+            @Parameter(description = "流程实例 ID", example = "1")
+            @PathVariable Long id,
+            @RequestBody(required = false) ProcessControlRequest request) {
+        return adminService.resumeProcess(id, request);
+    }
+
+    @PostMapping("/{id}/termination")
+    @Operation(summary = "终止流程实例", description = "终止未结束的流程实例，并取消当前待办任务。")
+    public ProcessInstance terminateProcess(
+            @Parameter(description = "流程实例 ID", example = "1")
+            @PathVariable Long id,
+            @RequestBody(required = false) ProcessControlRequest request) {
+        return adminService.terminateProcess(id, request);
+    }
+
+    @PostMapping("/{id}/migration")
+    @Operation(summary = "迁移流程实例版本", description = "将运行中的流程实例迁移到指定的已发布流程定义版本。")
+    public ProcessInstance migrateProcessVersion(
+            @Parameter(description = "流程实例 ID", example = "1")
+            @PathVariable Long id,
+            @RequestBody MigrateProcessRequest request) {
+        return adminService.migrateProcessVersion(id, request);
     }
 }

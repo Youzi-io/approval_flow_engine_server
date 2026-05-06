@@ -13,30 +13,16 @@
     <artifactId>afe_admin</artifactId>
 
     <dependencies>
-        <!-- web-->
+        <!-- web runtime -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- swagger / openapi -->
-        <dependency>
-            <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>${springdoc-openapi.version}</version>
-        </dependency>
-
-        <!-- approval flow engine -->
+        <!-- approval flow web starter -->
         <dependency>
             <groupId>com.youzi.afe</groupId>
-            <artifactId>afe_engine</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-
-        <!-- mysql persistence -->
-        <dependency>
-            <groupId>com.youzi.afe</groupId>
-            <artifactId>afe_mysql</artifactId>
+            <artifactId>afe-spring-boot-starter-web</artifactId>
             <version>${project.version}</version>
         </dependency>
     </dependencies>

@@ -2,9 +2,11 @@ package com.youzi.afe.engine.enums;
 
 public enum InstanceStatus {
     RUNNING("running"),
+    SUSPENDED("suspended"),
     APPROVED("approved"),
     REJECTED("rejected"),
-    CANCELED("canceled");
+    CANCELED("canceled"),
+    TERMINATED("terminated");
 
     private final String value;
 
