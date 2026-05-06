@@ -12,12 +12,6 @@
     <groupId>com.youzi.afe</groupId>
     <artifactId>afe_admin</artifactId>
 
-    <properties>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    </properties>
-
     <dependencies>
         <!-- web-->
         <dependency>
@@ -25,11 +19,25 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- afe_common -->
+        <!-- swagger / openapi -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc-openapi.version}</version>
+        </dependency>
+
+        <!-- approval flow engine -->
         <dependency>
             <groupId>com.youzi.afe</groupId>
-            <artifactId>afe_common</artifactId>
-            <version>0.0.1-SNAPSHOT</version>
+            <artifactId>afe_engine</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- mysql persistence -->
+        <dependency>
+            <groupId>com.youzi.afe</groupId>
+            <artifactId>afe_mysql</artifactId>
+            <version>${project.version}</version>
         </dependency>
     </dependencies>
 

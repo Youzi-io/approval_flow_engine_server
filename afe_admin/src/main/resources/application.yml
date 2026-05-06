@@ -3,3 +3,11 @@ spring:
     name: approval_flow_engine_server
   profiles:
     active: dev
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha

@@ -1,6 +1,10 @@
 server:
   port: 8000
 
+afe:
+  schema:
+    auto-init: true
+
 spring:
   datasource:
     type: com.alibaba.druid.pool.DruidDataSource
