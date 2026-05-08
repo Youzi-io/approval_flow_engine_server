@@ -48,6 +48,14 @@ afe:
     enabled: true
   schema:
     auto-init: false
+  tenant:
+    enabled: true
+    required: true
+    default-tenant-id:
+  outbox:
+    enabled: true
+  scheduler:
+    enabled: true
 ```
 
 Default development settings:
@@ -82,6 +90,8 @@ It registers:
 - `SqlSessionTemplate`
 - `MybatisPlusInterceptor`
 - `OptimisticLockerInnerInterceptor`
+- `ApprovalFlowTenantSqlInterceptor`
+- `ApprovalFlowMetaObjectHandler`
 
 ## Build And Verification
 
@@ -127,6 +137,7 @@ REST API:
 - `GET /api/v1/process-instances/{id}`: get a process instance.
 - `GET /api/v1/process-instances/{id}/tasks`: list current pending tasks for an instance.
 - `GET /api/v1/process-instances/{id}/executions`: list execution history for an instance.
+- `GET /api/v1/process-instances/{id}/audit-logs`: list operation audit logs for an instance.
 - `GET /api/v1/process-instances/{id}/graph`: get process graph with current node highlights.
 - `POST /api/v1/process-instances/{id}/withdrawal`: withdraw a running process instance.
 - `POST /api/v1/process-instances/{id}/suspension`: suspend a running process instance.
@@ -164,6 +175,8 @@ Extension SPIs:
 
 - `ApprovalFlowNotificationSender`: integrate email, SMS, WeCom, DingTalk, Feishu, or in-app messages.
 - `ApprovalFlowWebhookPublisher`: publish business callbacks on process/task events.
+- `ApprovalFlowNotificationChannel`: dispatch notification outbox rows to concrete channels.
+- `ApprovalFlowWebhookClient`: dispatch webhook outbox rows to concrete business callbacks.
 - `ApprovalFlowDataPermissionEvaluator`: plug in tenant, user, and data permission rules.
 
 Designer and form permission model:
@@ -212,6 +225,7 @@ Schema initialization:
 - Runs only when the `dev` profile is active and `afe.schema.auto-init=true`.
 - Skips automatically when the `pro` profile is active.
 - Checks for the approval flow tables first, and only executes the schema SQL when at least one required table is missing.
+- Also checks and adds missing `tenant_id` columns on old dev schemas.
 
 Core tables:
 
@@ -220,6 +234,9 @@ Core tables:
 - `process_instance`: running or completed process instance.
 - `process_task`: task instance.
 - `process_execution`: execution history.
+- `process_audit_log`: operation audit log.
+- `process_notification_outbox`: notification outbox.
+- `process_webhook_outbox`: webhook outbox.
 
 Before running the application against a production MySQL database, execute the schema script in the target `afe` database.
 
@@ -233,10 +250,14 @@ Before running the application against a production MySQL database, execute the 
 - Condition expressions use direct variable names, for example `amount > 1000`.
 - Multi-instance parent tasks use `task_type = multi_parent`.
 - Multi-instance child tasks are linked with `parent_task_id`.
+- All approval-flow tables carry `tenant_id`; MyBatis SQL is rewritten to enforce tenant isolation unless the engine explicitly uses a system tenant-bypass block for scheduled cross-tenant scans.
+- Web requests populate `ApprovalFlowContext` from `X-Afe-Tenant-Id`, `X-Afe-Operator`, and `X-Request-Id`.
+- Engine operations append `process_execution` and `process_audit_log`; notification and webhook events are written to outbox tables and dispatched by scheduled jobs.
 
 ## Current Notes
 
 - `application-dev.yml` has garbled Chinese comments, but the config keys are still usable.
 - Root `pom.xml` has `java.version = 17`; Maven currently compiles with `release 17`.
-- Current tests cover JSON concurrent access, designer JSON model, and auto-configuration backoff.
-- Advanced notification, webhook, tenant, and data permission integrations are SPI-first; business systems provide concrete implementations.
+- Current tests cover JSON concurrent access, designer JSON model, tenant SQL rewriting, optimistic concurrent task approval, and auto-configuration backoff.
+- The real MySQL schema integration test is opt-in with `-Dafe.integration.mysql.enabled=true`.
+- Concrete mail, SMS, WeCom, DingTalk, Feishu, and business Webhook clients are intentionally SPI-first; business systems provide concrete channel/client implementations.

@@ -8,6 +8,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +20,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Component
@@ -30,7 +32,22 @@ public class ApprovalFlowSchemaInitializer implements ApplicationRunner {
             "process_node",
             "process_instance",
             "process_task",
-            "process_execution"
+            "process_execution",
+            "process_audit_log",
+            "process_notification_outbox",
+            "process_webhook_outbox"
+    );
+    private static final Map<String, String> REQUIRED_COLUMNS = Map.of(
+            "process_definition.tenant_id",
+            "alter table process_definition add column tenant_id varchar(64) not null default 'default' after id",
+            "process_node.tenant_id",
+            "alter table process_node add column tenant_id varchar(64) not null default 'default' after id",
+            "process_instance.tenant_id",
+            "alter table process_instance add column tenant_id varchar(64) not null default 'default' after id",
+            "process_task.tenant_id",
+            "alter table process_task add column tenant_id varchar(64) not null default 'default' after id",
+            "process_execution.tenant_id",
+            "alter table process_execution add column tenant_id varchar(64) not null default 'default' after id"
     );
 
     private final DataSource dataSource;
@@ -62,10 +79,14 @@ public class ApprovalFlowSchemaInitializer implements ApplicationRunner {
         List<String> missingTables = missingTables();
         if (missingTables.isEmpty()) {
             log.info("Approval flow schema tables already exist");
-            return;
+        } else {
+            log.info("Missing approval flow schema tables in dev profile: {}", missingTables);
+            initializeSchema();
         }
-        log.info("Missing approval flow schema tables in dev profile: {}", missingTables);
-        initializeSchema();
+        List<String> missingColumns = missingColumns();
+        if (!missingColumns.isEmpty()) {
+            initializeMissingColumns(missingColumns);
+        }
     }
 
     private void initializeSchema() {
@@ -91,6 +112,45 @@ public class ApprovalFlowSchemaInitializer implements ApplicationRunner {
             return missingTables;
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to inspect approval flow schema tables", e);
+        }
+    }
+
+    private List<String> missingColumns() {
+        try (Connection connection = dataSource.getConnection()) {
+            DatabaseMetaData metaData = connection.getMetaData();
+            String catalog = connection.getCatalog();
+            String schema = connection.getSchema();
+            List<String> missingColumns = new ArrayList<>();
+            for (String tableColumn : REQUIRED_COLUMNS.keySet()) {
+                String[] parts = tableColumn.split("\\.");
+                if (!columnExists(metaData, catalog, schema, parts[0], parts[1])) {
+                    missingColumns.add(tableColumn);
+                }
+            }
+            return missingColumns;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to inspect approval flow schema columns", e);
+        }
+    }
+
+    private boolean columnExists(DatabaseMetaData metaData, String catalog, String schema, String tableName,
+                                 String columnName) throws SQLException {
+        try (ResultSet columns = metaData.getColumns(catalog, schema, tableName, columnName)) {
+            while (columns.next()) {
+                if (columnName.equalsIgnoreCase(columns.getString("COLUMN_NAME"))) {
+                    return true;
+                }
+            }
+        }
+        return schema != null && columnExists(metaData, catalog, null, tableName, columnName);
+    }
+
+    private void initializeMissingColumns(List<String> missingColumns) {
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        for (String missingColumn : missingColumns) {
+            String sql = REQUIRED_COLUMNS.get(missingColumn);
+            log.info("Adding missing approval flow schema column: {}", missingColumn);
+            jdbcTemplate.execute(sql);
         }
     }
 

@@ -1,3 +1,21 @@
 afe:
   schema:
     auto-init: false
+  tenant:
+    enabled: true
+    required: true
+    default-tenant-id:
+  outbox:
+    enabled: true
+    retry-delay-seconds: 60
+  scheduler:
+    enabled: true
+    timeout:
+      enabled: false
+      action: reject
+      operator: system
+      fixed-delay: 60000
+    outbox:
+      enabled: true
+      fixed-delay: 30000
+      batch-size: 50

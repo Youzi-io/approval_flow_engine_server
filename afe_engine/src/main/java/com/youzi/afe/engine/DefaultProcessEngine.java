@@ -2,9 +2,10 @@ package com.youzi.afe.engine;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.youzi.afe.engine.enums.NodeType;
+import com.youzi.afe.engine.context.ApprovalFlowContext;
 import com.youzi.afe.engine.enums.ExecutionAction;
 import com.youzi.afe.engine.enums.InstanceStatus;
+import com.youzi.afe.engine.enums.NodeType;
 import com.youzi.afe.engine.exception.ProcessEngineException;
 import com.youzi.afe.engine.model.AddSignTaskRequest;
 import com.youzi.afe.engine.model.CompleteTaskRequest;
@@ -207,7 +208,8 @@ public class DefaultProcessEngine implements ProcessEngine {
         if (request == null || request.getTaskId() == null) {
             throw new ProcessEngineException("taskId is required");
         }
-        List<ProcessTask> tasks = taskManager.addSignTasks(request.getTaskId(), request.getAssignees());
+        List<ProcessTask> tasks = taskManager.addSignTasks(request.getTaskId(), request.getOperator(),
+                request.getAssignees());
         ProcessInstance instance = requireRunningInstance(tasks.get(0).getInstanceId());
         processHistory.record(instance, tasks.get(0), ExecutionAction.ADD_SIGN, request.getOperator(),
                 tasks.get(0).getNodeId(), tasks.get(0).getNodeId(), request.getComment());
@@ -221,7 +223,8 @@ public class DefaultProcessEngine implements ProcessEngine {
         if (request == null || request.getTargetTaskId() == null) {
             throw new ProcessEngineException("targetTaskId is required");
         }
-        ProcessTask task = taskManager.cancelTask(request.getTargetTaskId(), request.getComment());
+        ProcessTask task = taskManager.cancelTask(request.getTargetTaskId(), request.getOperator(),
+                request.getComment());
         ProcessInstance instance = requireRunningInstance(task.getInstanceId());
         processHistory.record(instance, task, ExecutionAction.REMOVE_SIGN, request.getOperator(), task.getNodeId(),
                 task.getNodeId(), request.getComment());
@@ -249,27 +252,38 @@ public class DefaultProcessEngine implements ProcessEngine {
     @Transactional(rollbackFor = Exception.class)
     public int handleTimeoutTasks(TimeoutHandleRequest request) {
         TimeoutHandleRequest timeoutRequest = request == null ? new TimeoutHandleRequest() : request;
-        List<ProcessTask> tasks = taskManager.findExpiredPendingTasks(new Date());
+        List<ProcessTask> tasks = ApprovalFlowContext.isTenantIgnored()
+                ? ApprovalFlowContext.ignoreTenant(() -> taskManager.findExpiredPendingTasks(new Date()))
+                : taskManager.findExpiredPendingTasks(new Date());
         int handled = 0;
         for (ProcessTask task : tasks) {
-            ProcessInstance instance = requireRunningInstance(task.getInstanceId());
-            if ("complete".equalsIgnoreCase(timeoutRequest.getAction())) {
-                taskManager.completeTaskBySystem(task, timeoutRequest.getOperator(), timeoutRequest.getComment());
-                processHistory.record(instance, task, ExecutionAction.TIMEOUT_COMPLETE, timeoutRequest.getOperator(),
-                        task.getNodeId(), task.getNodeId(), timeoutRequest.getComment());
-                publishWebhook(ExecutionAction.TIMEOUT_COMPLETE, instance, task, timeoutRequest.getOperator(),
-                        timeoutRequest.getComment());
-            } else {
-                taskManager.rejectTaskBySystem(task, timeoutRequest.getOperator(), timeoutRequest.getComment());
-                instance.setStatus(InstanceStatus.REJECTED.value());
-                instance.setEndTime(new Date());
-                instanceMapper.updateById(instance);
-                processHistory.record(instance, task, ExecutionAction.TIMEOUT_REJECT, timeoutRequest.getOperator(),
-                        task.getNodeId(), null, timeoutRequest.getComment());
-                publishWebhook(ExecutionAction.TIMEOUT_REJECT, instance, task, timeoutRequest.getOperator(),
-                        timeoutRequest.getComment());
+            String previousTenant = ApprovalFlowContext.getTenantId();
+            boolean previousTenantIgnored = ApprovalFlowContext.isTenantIgnored();
+            ApprovalFlowContext.setTenantIgnored(false);
+            ApprovalFlowContext.setTenantId(task.getTenantId());
+            try {
+                ProcessInstance instance = requireRunningInstance(task.getInstanceId());
+                if ("complete".equalsIgnoreCase(timeoutRequest.getAction())) {
+                    taskManager.completeTaskBySystem(task, timeoutRequest.getOperator(), timeoutRequest.getComment());
+                    processHistory.record(instance, task, ExecutionAction.TIMEOUT_COMPLETE, timeoutRequest.getOperator(),
+                            task.getNodeId(), task.getNodeId(), timeoutRequest.getComment());
+                    publishWebhook(ExecutionAction.TIMEOUT_COMPLETE, instance, task, timeoutRequest.getOperator(),
+                            timeoutRequest.getComment());
+                } else {
+                    taskManager.rejectTaskBySystem(task, timeoutRequest.getOperator(), timeoutRequest.getComment());
+                    instance.setStatus(InstanceStatus.REJECTED.value());
+                    instance.setEndTime(new Date());
+                    instanceMapper.updateById(instance);
+                    processHistory.record(instance, task, ExecutionAction.TIMEOUT_REJECT, timeoutRequest.getOperator(),
+                            task.getNodeId(), null, timeoutRequest.getComment());
+                    publishWebhook(ExecutionAction.TIMEOUT_REJECT, instance, task, timeoutRequest.getOperator(),
+                            timeoutRequest.getComment());
+                }
+                handled++;
+            } finally {
+                ApprovalFlowContext.setTenantId(previousTenant);
+                ApprovalFlowContext.setTenantIgnored(previousTenantIgnored);
             }
-            handled++;
         }
         return handled;
     }

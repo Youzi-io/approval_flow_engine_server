@@ -8,6 +8,10 @@ public interface ApprovalFlowDataPermissionEvaluator {
         return true;
     }
 
+    default boolean canReadTask(String operator, ProcessTask task) {
+        return true;
+    }
+
     default boolean canOperateTask(String operator, ProcessTask task) {
         return operator != null && operator.equals(task.getAssignee());
     }

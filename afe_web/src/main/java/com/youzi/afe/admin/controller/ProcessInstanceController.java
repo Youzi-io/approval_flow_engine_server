@@ -6,6 +6,7 @@ import com.youzi.afe.engine.model.MigrateProcessRequest;
 import com.youzi.afe.engine.model.ProcessControlRequest;
 import com.youzi.afe.engine.model.ProcessGraphResult;
 import com.youzi.afe.engine.model.StartProcessRequest;
+import com.youzi.afe.mysql.domain.ProcessAuditLog;
 import com.youzi.afe.mysql.domain.ProcessExecution;
 import com.youzi.afe.mysql.domain.ProcessInstance;
 import com.youzi.afe.mysql.domain.ProcessTask;
@@ -84,6 +85,14 @@ public class ProcessInstanceController {
             @Parameter(description = "流程实例 ID", example = "1")
             @PathVariable Long id) {
         return adminService.listExecutions(id);
+    }
+
+    @GetMapping("/{id}/audit-logs")
+    @Operation(summary = "查询流程实例操作审计日志")
+    public List<ProcessAuditLog> listAuditLogs(
+            @Parameter(description = "流程实例 ID", example = "1")
+            @PathVariable Long id) {
+        return adminService.listAuditLogs(id);
     }
 
     @GetMapping("/{id}/graph")

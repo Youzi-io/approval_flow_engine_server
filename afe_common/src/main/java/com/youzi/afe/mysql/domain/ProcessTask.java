@@ -1,6 +1,8 @@
 package com.youzi.afe.mysql.domain;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
@@ -19,6 +21,10 @@ public class ProcessTask implements Serializable {
     @TableId(value = "id", type = IdType.AUTO)
     @Schema(description = "审批任务 ID", example = "1")
     private Long id;
+
+    @TableField(value = "tenant_id", fill = FieldFill.INSERT)
+    @Schema(description = "Tenant ID", example = "tenant_001")
+    private String tenantId;
 
     @Schema(description = "流程实例 ID", example = "1")
     private Long instanceId;

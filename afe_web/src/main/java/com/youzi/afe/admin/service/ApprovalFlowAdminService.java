@@ -21,13 +21,16 @@ import com.youzi.afe.engine.model.StartProcessRequest;
 import com.youzi.afe.engine.model.TimeoutHandleRequest;
 import com.youzi.afe.engine.model.TransferTaskRequest;
 import com.youzi.afe.engine.model.UrgeTaskRequest;
+import com.youzi.afe.engine.service.ApprovalFlowDataPermissionManager;
 import com.youzi.afe.engine.support.JsonSupport;
 import com.youzi.afe.mysql.domain.ProcessDefinition;
+import com.youzi.afe.mysql.domain.ProcessAuditLog;
 import com.youzi.afe.mysql.domain.ProcessExecution;
 import com.youzi.afe.mysql.domain.ProcessInstance;
 import com.youzi.afe.mysql.domain.ProcessNode;
 import com.youzi.afe.mysql.domain.ProcessTask;
 import com.youzi.afe.mysql.mapper.ProcessDefinitionMapper;
+import com.youzi.afe.mysql.mapper.ProcessAuditLogMapper;
 import com.youzi.afe.mysql.mapper.ProcessExecutionMapper;
 import com.youzi.afe.mysql.mapper.ProcessInstanceMapper;
 import com.youzi.afe.mysql.mapper.ProcessNodeMapper;
@@ -49,7 +52,9 @@ public class ApprovalFlowAdminService {
     private final ProcessInstanceMapper instanceMapper;
     private final ProcessTaskMapper taskMapper;
     private final ProcessExecutionMapper executionMapper;
+    private final ProcessAuditLogMapper auditLogMapper;
     private final JsonSupport jsonSupport;
+    private final ApprovalFlowDataPermissionManager dataPermissionManager;
 
     public ApprovalFlowAdminService(ProcessEngine processEngine,
                                     ProcessDefinitionMapper definitionMapper,
@@ -57,14 +62,18 @@ public class ApprovalFlowAdminService {
                                     ProcessInstanceMapper instanceMapper,
                                     ProcessTaskMapper taskMapper,
                                     ProcessExecutionMapper executionMapper,
-                                    JsonSupport jsonSupport) {
+                                    ProcessAuditLogMapper auditLogMapper,
+                                    JsonSupport jsonSupport,
+                                    ApprovalFlowDataPermissionManager dataPermissionManager) {
         this.processEngine = processEngine;
         this.definitionMapper = definitionMapper;
         this.nodeMapper = nodeMapper;
         this.instanceMapper = instanceMapper;
         this.taskMapper = taskMapper;
         this.executionMapper = executionMapper;
+        this.auditLogMapper = auditLogMapper;
         this.jsonSupport = jsonSupport;
+        this.dataPermissionManager = dataPermissionManager;
     }
 
     public List<ProcessDefinition> listDefinitions(String code, Integer status) {
@@ -206,7 +215,10 @@ public class ApprovalFlowAdminService {
                 .eq(hasText(businessId), ProcessInstance::getBusinessId, businessId)
                 .eq(hasText(status), ProcessInstance::getStatus, status)
                 .eq(hasText(initiator), ProcessInstance::getInitiator, initiator)
-                .orderByDesc(ProcessInstance::getId));
+                .orderByDesc(ProcessInstance::getId))
+                .stream()
+                .filter(dataPermissionManager::canReadInstance)
+                .toList();
     }
 
     public ProcessInstance getInstance(Long id) {
@@ -214,12 +226,16 @@ public class ApprovalFlowAdminService {
         if (instance == null) {
             throw new ResourceNotFoundException("Process instance not found: " + id);
         }
+        dataPermissionManager.assertCanReadInstance(instance);
         return instance;
     }
 
     public List<ProcessTask> getCurrentTasks(Long instanceId) {
         getInstance(instanceId);
-        return processEngine.getCurrentTasks(instanceId);
+        return processEngine.getCurrentTasks(instanceId)
+                .stream()
+                .filter(dataPermissionManager::canReadTask)
+                .toList();
     }
 
     public List<ProcessExecution> listExecutions(Long instanceId) {
@@ -228,6 +244,14 @@ public class ApprovalFlowAdminService {
                 .eq(ProcessExecution::getInstanceId, instanceId)
                 .orderByAsc(ProcessExecution::getCreateTime)
                 .orderByAsc(ProcessExecution::getId));
+    }
+
+    public List<ProcessAuditLog> listAuditLogs(Long instanceId) {
+        getInstance(instanceId);
+        return auditLogMapper.selectList(new LambdaQueryWrapper<ProcessAuditLog>()
+                .eq(ProcessAuditLog::getInstanceId, instanceId)
+                .orderByAsc(ProcessAuditLog::getCreateTime)
+                .orderByAsc(ProcessAuditLog::getId));
     }
 
     public ProcessGraphResult getProcessGraph(Long instanceId) {
@@ -266,7 +290,10 @@ public class ApprovalFlowAdminService {
                 .eq(instanceId != null, ProcessTask::getInstanceId, instanceId)
                 .eq(hasText(assignee), ProcessTask::getAssignee, assignee)
                 .eq(hasText(status), ProcessTask::getStatus, status)
-                .orderByDesc(ProcessTask::getId));
+                .orderByDesc(ProcessTask::getId))
+                .stream()
+                .filter(dataPermissionManager::canReadTask)
+                .toList();
     }
 
     public ProcessTask getTask(Long id) {
@@ -274,6 +301,7 @@ public class ApprovalFlowAdminService {
         if (task == null) {
             throw new ResourceNotFoundException("Process task not found: " + id);
         }
+        dataPermissionManager.assertCanReadTask(task);
         return task;
     }
 

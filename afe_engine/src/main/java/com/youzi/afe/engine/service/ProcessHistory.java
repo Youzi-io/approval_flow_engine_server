@@ -12,9 +12,11 @@ import java.util.Date;
 @Component
 public class ProcessHistory {
     private final ProcessExecutionMapper executionMapper;
+    private final ApprovalFlowAuditService auditService;
 
-    public ProcessHistory(ProcessExecutionMapper executionMapper) {
+    public ProcessHistory(ProcessExecutionMapper executionMapper, ApprovalFlowAuditService auditService) {
         this.executionMapper = executionMapper;
+        this.auditService = auditService;
     }
 
     public void record(ProcessInstance instance, ProcessTask task, ExecutionAction action, String operator,
@@ -30,5 +32,6 @@ public class ProcessHistory {
         execution.setVariablesSnapshot(instance.getVariables());
         execution.setCreateTime(new Date());
         executionMapper.insert(execution);
+        auditService.record(instance, task, action, operator, fromNodeId, toNodeId, comment);
     }
 }

@@ -17,6 +17,48 @@
       "type": "java.lang.Boolean",
       "defaultValue": false,
       "description": "Whether dev profile auto-creates approval flow schema tables."
+    },
+    {
+      "name": "afe.tenant.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Whether tenant isolation is enabled for approval flow tables."
+    },
+    {
+      "name": "afe.tenant.required",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Whether a tenant id must be supplied when no default tenant id is configured."
+    },
+    {
+      "name": "afe.tenant.default-tenant-id",
+      "type": "java.lang.String",
+      "defaultValue": "default",
+      "description": "Default tenant id used when no tenant id exists in the current approval flow context."
+    },
+    {
+      "name": "afe.outbox.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Whether notification and webhook events are written to outbox tables."
+    },
+    {
+      "name": "afe.scheduler.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Whether approval flow scheduled jobs are registered."
+    },
+    {
+      "name": "afe.scheduler.timeout.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Whether the scheduled job scans expired pending tasks."
+    },
+    {
+      "name": "afe.scheduler.outbox.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Whether the scheduled job dispatches notification and webhook outbox rows."
     }
   ]
 }

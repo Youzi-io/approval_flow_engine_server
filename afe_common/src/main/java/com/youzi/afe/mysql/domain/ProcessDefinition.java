@@ -17,6 +17,10 @@ public class ProcessDefinition implements Serializable {
     @Schema(description = "流程定义 ID", example = "1")
     private Long id;
 
+    @TableField(value = "tenant_id", fill = FieldFill.INSERT)
+    @Schema(description = "Tenant ID", example = "tenant_001")
+    private String tenantId;
+
     @Schema(description = "流程定义编码，同一流程不同版本使用相同编码", example = "leave_approval")
     private String code;
 

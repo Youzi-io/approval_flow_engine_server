@@ -28,13 +28,16 @@ public class TaskManager {
     private final ProcessNodeMapper nodeMapper;
     private final ApproverResolverRegistry approverResolverRegistry;
     private final JsonSupport jsonSupport;
+    private final ApprovalFlowDataPermissionManager dataPermissionManager;
 
     public TaskManager(ProcessTaskMapper taskMapper, ProcessNodeMapper nodeMapper,
-                       ApproverResolverRegistry approverResolverRegistry, JsonSupport jsonSupport) {
+                       ApproverResolverRegistry approverResolverRegistry, JsonSupport jsonSupport,
+                       ApprovalFlowDataPermissionManager dataPermissionManager) {
         this.taskMapper = taskMapper;
         this.nodeMapper = nodeMapper;
         this.approverResolverRegistry = approverResolverRegistry;
         this.jsonSupport = jsonSupport;
+        this.dataPermissionManager = dataPermissionManager;
     }
 
     public List<ProcessTask> createTasksForNode(ProcessInstance instance, ProcessNode node, Map<String, Object> variables) {
@@ -125,8 +128,9 @@ public class TaskManager {
         return delegated;
     }
 
-    public List<ProcessTask> addSignTasks(Long taskId, List<String> assignees) {
+    public List<ProcessTask> addSignTasks(Long taskId, String operator, List<String> assignees) {
         ProcessTask source = requirePendingTask(taskId);
+        assertAssignee(source, operator);
         if (assignees == null || assignees.isEmpty()) {
             throw new ProcessEngineException("assignees is required");
         }
@@ -146,7 +150,7 @@ public class TaskManager {
         return tasks;
     }
 
-    public ProcessTask cancelTask(Long taskId, String comment) {
+    public ProcessTask cancelTask(Long taskId, String operator, String comment) {
         ProcessTask task = taskMapper.selectById(taskId);
         if (task == null) {
             throw new ProcessEngineException("Task not found: " + taskId);
@@ -154,6 +158,10 @@ public class TaskManager {
         if (!TaskStatus.PENDING.value().equals(task.getStatus())) {
             throw new ProcessEngineException("Only pending task can be canceled: " + taskId);
         }
+        if (operator == null || operator.isBlank()) {
+            throw new ProcessEngineException("Operator is required");
+        }
+        dataPermissionManager.assertCanOperateTask(operator, task);
         task.setStatus(TaskStatus.CANCELED.value());
         task.setCompleteTime(new Date());
         task.setComment(comment);
@@ -360,6 +368,7 @@ public class TaskManager {
         if (operator == null || operator.isBlank()) {
             throw new ProcessEngineException("Operator is required");
         }
+        dataPermissionManager.assertCanOperateTask(operator, task);
         if (operator.equals(task.getAssignee())) {
             return;
         }
