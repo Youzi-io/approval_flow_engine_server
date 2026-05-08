@@ -13,14 +13,18 @@ import org.apache.ibatis.plugin.Signature;
 import java.lang.reflect.Field;
 import java.sql.Connection;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Intercepts({
         @Signature(type = StatementHandler.class, method = "prepare", args = {Connection.class, Integer.class})
 })
 public class ApprovalFlowTenantSqlInterceptor implements Interceptor {
-    private static final Set<String> TENANT_TABLES = Set.of(
+    private static final List<String> TENANT_TABLES = List.of(
             "process_definition",
             "process_node",
             "process_instance",
@@ -67,44 +71,46 @@ public class ApprovalFlowTenantSqlInterceptor implements Interceptor {
         }
         String normalized = normalize(sql);
         String lower = normalized.toLowerCase(Locale.ROOT);
-        String table = tenantTable(lower);
-        if (table == null) {
+        List<TableReference> references = tenantTableReferences(normalized);
+        if (references.isEmpty()) {
             return sql;
         }
         if (lower.startsWith("insert ")) {
             if (!lower.contains("tenant_id")) {
-                throw new IllegalStateException("Approval flow insert SQL must include tenant_id: " + table);
+                throw new IllegalStateException("Approval flow insert SQL must include tenant_id");
             }
             return sql;
         }
         if (hasTenantWhere(lower)) {
             return sql;
         }
+        if (lower.contains(" union ")) {
+            throw new IllegalStateException("Approval flow tenant SQL does not support UNION without tenant_id");
+        }
+        String condition = tenantCondition(references, tenantId);
         if (lower.startsWith("select ") || lower.startsWith("delete ")) {
-            return appendTenantCondition(normalized, tenantCondition(tenantId));
+            return appendTenantCondition(normalized, condition);
         }
         if (lower.startsWith("update ")) {
-            return appendTenantCondition(normalized, tenantCondition(tenantId));
+            return appendTenantCondition(normalized, condition);
         }
         return sql;
     }
 
-    private String tenantTable(String lowerSql) {
+    private List<TableReference> tenantTableReferences(String sql) {
+        List<TableReference> references = new ArrayList<>();
         for (String table : TENANT_TABLES) {
-            if (containsTable(lowerSql, table)) {
-                return table;
+            Pattern pattern = Pattern.compile("(?i)\\b(from|join|update|into)\\s+`?" + table
+                    + "`?(?:\\s+(?:as\\s+)?([a-zA-Z_][a-zA-Z0-9_$]*))?");
+            Matcher matcher = pattern.matcher(sql);
+            while (matcher.find()) {
+                String keyword = matcher.group(1).toLowerCase(Locale.ROOT);
+                String alias = normalizeAlias(table, matcher.group(2));
+                references.add(new TableReference(table, alias, keyword, matcher.start()));
             }
         }
-        return null;
-    }
-
-    private boolean containsTable(String lowerSql, String table) {
-        return lowerSql.contains(" from " + table)
-                || lowerSql.contains(" update " + table)
-                || lowerSql.startsWith("update " + table)
-                || lowerSql.contains(" into " + table)
-                || lowerSql.contains(" join " + table)
-                || lowerSql.startsWith("delete from " + table);
+        references.sort((left, right) -> Integer.compare(left.position(), right.position()));
+        return references;
     }
 
     private boolean hasTenantWhere(String lowerSql) {
@@ -120,8 +126,11 @@ public class ApprovalFlowTenantSqlInterceptor implements Interceptor {
         String main = tailIndex < 0 ? sql : sql.substring(0, tailIndex);
         String tail = tailIndex < 0 ? "" : sql.substring(tailIndex);
         String lowerMain = main.toLowerCase(Locale.ROOT);
-        if (lowerMain.contains(" where ")) {
-            return main + " AND " + condition + tail;
+        int whereIndex = lowerMain.indexOf(" where ");
+        if (whereIndex >= 0) {
+            String beforeWhere = main.substring(0, whereIndex);
+            String existingWhere = main.substring(whereIndex + " where ".length()).trim();
+            return beforeWhere + " WHERE " + condition + " AND (" + existingWhere + ")" + tail;
         }
         return main + " WHERE " + condition + tail;
     }
@@ -138,8 +147,27 @@ public class ApprovalFlowTenantSqlInterceptor implements Interceptor {
         return index;
     }
 
-    private String tenantCondition(String tenantId) {
-        return "tenant_id = '" + tenantId.replace("'", "''") + "'";
+    private String tenantCondition(List<TableReference> references, String tenantId) {
+        String escapedTenantId = tenantId.replace("'", "''");
+        return references.stream()
+                .filter(reference -> !"into".equals(reference.keyword()))
+                .map(TableReference::qualifier)
+                .distinct()
+                .map(qualifier -> qualifier + ".tenant_id = '" + escapedTenantId + "'")
+                .reduce((left, right) -> left + " AND " + right)
+                .orElseThrow(() -> new IllegalStateException("Approval flow tenant table reference is empty"));
+    }
+
+    private String normalizeAlias(String table, String alias) {
+        if (alias == null || alias.isBlank() || isSqlKeyword(alias)) {
+            return table;
+        }
+        return alias;
+    }
+
+    private boolean isSqlKeyword(String value) {
+        return Set.of("where", "set", "on", "values", "order", "group", "limit", "having", "for")
+                .contains(value.toLowerCase(Locale.ROOT));
     }
 
     private String normalize(String sql) {
@@ -164,5 +192,11 @@ public class ApprovalFlowTenantSqlInterceptor implements Interceptor {
                 " limit ",
                 " for update"
         };
+    }
+
+    private record TableReference(String table, String alias, String keyword, int position) {
+        private String qualifier() {
+            return alias == null || alias.isBlank() ? table : alias;
+        }
     }
 }

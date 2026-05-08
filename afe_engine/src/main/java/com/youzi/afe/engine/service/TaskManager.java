@@ -193,6 +193,7 @@ public class TaskManager {
     public List<ProcessTask> findExpiredPendingTasks(Date now) {
         return taskMapper.selectList(new LambdaQueryWrapper<ProcessTask>()
                 .eq(ProcessTask::getStatus, TaskStatus.PENDING.value())
+                .ne(ProcessTask::getTaskType, TaskType.MULTI_PARENT.value())
                 .isNotNull(ProcessTask::getExpireTime)
                 .le(ProcessTask::getExpireTime, now)
                 .orderByAsc(ProcessTask::getExpireTime)

@@ -16,8 +16,8 @@ class ApprovalFlowTenantSqlInterceptorTest {
 
         String rewritten = interceptor.rewriteSql(sql, "tenant_a");
 
-        assertThat(rewritten).isEqualTo("select id, tenant_id, code from process_definition where status = ?"
-                + " AND tenant_id = 'tenant_a' order by version desc limit 1");
+        assertThat(rewritten).isEqualTo("select id, tenant_id, code from process_definition WHERE"
+                + " process_definition.tenant_id = 'tenant_a' AND (status = ?) order by version desc limit 1");
     }
 
     @Test
@@ -26,8 +26,30 @@ class ApprovalFlowTenantSqlInterceptorTest {
 
         String rewritten = interceptor.rewriteSql(sql, "tenant_a");
 
-        assertThat(rewritten).isEqualTo("update process_task set status = ? where id = ? and version = ?"
-                + " AND tenant_id = 'tenant_a'");
+        assertThat(rewritten).isEqualTo("update process_task set status = ? WHERE"
+                + " process_task.tenant_id = 'tenant_a' AND (id = ? and version = ?)");
+    }
+
+    @Test
+    void shouldWrapExistingOrConditions() {
+        String sql = "select * from process_task where assignee = ? or status = ?";
+
+        String rewritten = interceptor.rewriteSql(sql, "tenant_a");
+
+        assertThat(rewritten).isEqualTo("select * from process_task WHERE"
+                + " process_task.tenant_id = 'tenant_a' AND (assignee = ? or status = ?)");
+    }
+
+    @Test
+    void shouldAppendTenantConditionForAliasesInJoin() {
+        String sql = "select t.id from process_task t join process_instance i on t.instance_id = i.id"
+                + " where t.status = ?";
+
+        String rewritten = interceptor.rewriteSql(sql, "tenant_a");
+
+        assertThat(rewritten).isEqualTo("select t.id from process_task t join process_instance i on"
+                + " t.instance_id = i.id WHERE t.tenant_id = 'tenant_a' AND i.tenant_id = 'tenant_a'"
+                + " AND (t.status = ?)");
     }
 
     @Test

@@ -47,14 +47,4 @@
 		<springdoc-openapi.version>3.0.3</springdoc-openapi.version>
 		<swagger-annotations.version>2.2.47</swagger-annotations.version>
 	</properties>
-
-	<build>
-		<plugins>
-			<plugin>
-				<groupId>org.springframework.boot</groupId>
-				<artifactId>spring-boot-maven-plugin</artifactId>
-			</plugin>
-		</plugins>
-	</build>
-
 </project>

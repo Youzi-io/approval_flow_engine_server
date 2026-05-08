@@ -264,11 +264,7 @@ public class DefaultProcessEngine implements ProcessEngine {
             try {
                 ProcessInstance instance = requireRunningInstance(task.getInstanceId());
                 if ("complete".equalsIgnoreCase(timeoutRequest.getAction())) {
-                    taskManager.completeTaskBySystem(task, timeoutRequest.getOperator(), timeoutRequest.getComment());
-                    processHistory.record(instance, task, ExecutionAction.TIMEOUT_COMPLETE, timeoutRequest.getOperator(),
-                            task.getNodeId(), task.getNodeId(), timeoutRequest.getComment());
-                    publishWebhook(ExecutionAction.TIMEOUT_COMPLETE, instance, task, timeoutRequest.getOperator(),
-                            timeoutRequest.getComment());
+                    completeTimeoutTask(task, instance, timeoutRequest);
                 } else {
                     taskManager.rejectTaskBySystem(task, timeoutRequest.getOperator(), timeoutRequest.getComment());
                     instance.setStatus(InstanceStatus.REJECTED.value());
@@ -286,6 +282,25 @@ public class DefaultProcessEngine implements ProcessEngine {
             }
         }
         return handled;
+    }
+
+    private void completeTimeoutTask(ProcessTask task, ProcessInstance instance, TimeoutHandleRequest request) {
+        taskManager.completeTaskBySystem(task, request.getOperator(), request.getComment());
+        Map<String, Object> variables = jsonSupport.toMap(instance.getVariables());
+        boolean nodeCompleted = taskManager.checkMultiInstanceCompletion(task);
+        if (!nodeCompleted) {
+            processHistory.record(instance, task, ExecutionAction.TIMEOUT_COMPLETE, request.getOperator(),
+                    task.getNodeId(), null, request.getComment());
+            publishWebhook(ExecutionAction.TIMEOUT_COMPLETE, instance, task, request.getOperator(),
+                    request.getComment());
+            return;
+        }
+        ProcessNode currentNode = requireNode(task.getNodeId());
+        List<ProcessNode> nextNodes = nodeResolver.resolveNextNodes(currentNode, variables);
+        createTasksAndMove(instance, nextNodes, variables);
+        recordTransition(instance, task, ExecutionAction.TIMEOUT_COMPLETE, request.getOperator(), currentNode.getId(),
+                nextNodes, request.getComment());
+        publishWebhook(ExecutionAction.TIMEOUT_COMPLETE, instance, task, request.getOperator(), request.getComment());
     }
 
     @Override
